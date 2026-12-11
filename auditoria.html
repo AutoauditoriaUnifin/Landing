@@ -10,7 +10,7 @@
     name="viewport"
     content="width=device-width, initial-scale=1.0"
   > 
- 
+
   <link
   rel="manifest"
   href="./manifest.webmanifest">
@@ -4203,7 +4203,7 @@ Preparando envío...
 
 const API_URL =
   "https://script.google.com/macros/s/AKfycbwMkBJQvfRneHxzPuGNOBdUaKVYMdLIYhSIr4hBQAAd7QUOdGnZuuflY_MycdIWUSx3/exec";
- 
+
   const CLOUDINARY_CLOUD_NAME = "b3bnfknd";
   const CLOUDINARY_UPLOAD_PRESET = "autoauditorias";
 
@@ -10393,6 +10393,7 @@ Ocurrió un problema al ${nombreOperacion}.<br><br>
 
 }
 
+
 /* =========================
    ENVIAR DATOS A APPS SCRIPT
 ========================= */
@@ -10429,6 +10430,7 @@ async function enviarDatosAppsScript(formData) {
 
     campo.type = "hidden";
     campo.name = "payload";
+
     campo.value = JSON.stringify({
       action: "submitAudit",
       requestId: requestId,
@@ -10436,11 +10438,12 @@ async function enviarDatosAppsScript(formData) {
     });
 
     form.appendChild(campo);
+
     document.body.appendChild(iframe);
     document.body.appendChild(form);
 
     let terminado = false;
-    let verificacionEnCurso = false;
+
     let temporizadorVerificacion = null;
 
     const limpiar = function() {
@@ -10463,8 +10466,7 @@ async function enviarDatosAppsScript(formData) {
 
     const recibirRespuesta = function(evento) {
 
-      const datos =
-        evento.data;
+      const datos = evento.data;
 
       if (
         !datos ||
@@ -10474,17 +10476,40 @@ async function enviarDatosAppsScript(formData) {
         return;
       }
 
+      if (terminado) {
+        return;
+      }
+
       terminado = true;
+
       limpiar();
 
       if (!datos.success) {
+
         reject(
           new Error(
             datos.error ||
             "No fue posible guardar la validación."
           )
         );
+
         return;
+
+      }
+
+      if (
+        datos.resultado &&
+        datos.resultado.alreadyProcessed
+      ) {
+
+        reject(
+          new Error(
+            "Esta auditoría ya estaba procesada. No se confirmó el guardado del correo del validador."
+          )
+        );
+
+        return;
+
       }
 
       resolve(datos.resultado);
@@ -10496,67 +10521,6 @@ async function enviarDatosAppsScript(formData) {
       recibirRespuesta
     );
 
-    const verificarGuardado = async function() {
-
-      if (
-        terminado ||
-        verificacionEnCurso
-      ) {
-        return;
-      }
-
-      verificacionEnCurso = true;
-
-      try {
-
-        const urlVerificacion =
-          API_URL +
-          "?action=getAudit" +
-          "&audit=" +
-          encodeURIComponent(formData.auditId) +
-          "&token=" +
-          encodeURIComponent(formData.token) +
-          "&_=" +
-          Date.now();
-
-        const estado =
-          await consultarApiJsonp(
-            urlVerificacion
-          );
-
-        if (
-          estado &&
-          estado.success === false &&
-          estado.code === "ALREADY_SUBMITTED"
-        ) {
-
-          terminado = true;
-          limpiar();
-
-          resolve({
-  success: true,
-  alreadyProcessed: true,
-  message:
-    "Ya completaste la validación de este activo con éxito."
-});
-
-        }
-
-      } catch (error) {
-
-        /*
-          Ignorar este intento y volver a
-          consultar automáticamente.
-        */
-
-      } finally {
-
-        verificacionEnCurso = false;
-
-      }
-
-    };
-
     const temporizador =
       setTimeout(function() {
 
@@ -10564,28 +10528,19 @@ async function enviarDatosAppsScript(formData) {
           return;
         }
 
+        terminado = true;
+
         limpiar();
 
         reject(
           new Error(
-            "El servidor tardó demasiado en responder. Intente nuevamente."
+            "El servidor no confirmó el guardado. No se puede asegurar que la información se haya registrado."
           )
         );
 
       }, 180000);
 
-    temporizadorVerificacion =
-      setInterval(
-        verificarGuardado,
-        3500
-      );
-
     form.submit();
-
-    setTimeout(
-      verificarGuardado,
-      1800
-    );
 
   });
 
