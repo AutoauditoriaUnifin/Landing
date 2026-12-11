@@ -3288,6 +3288,22 @@ margin-bottom:30px;
 
 <form id="auditForm">
 
+
+<div class="form-group">
+  <label for="correoValidador">
+    Correo electrónico de quien realiza la validación
+  </label>
+  <input
+    type="email"
+    id="correoValidador"
+    name="correoValidador"
+    placeholder="nombre@empresa.com"
+    required
+    autocomplete="email"
+  >
+</div>
+
+
   <input type="hidden" id="auditId" value="">
   <input type="hidden" id="token" value="">
 
@@ -11142,6 +11158,8 @@ if (progresoEnvio) {
             document.getElementById("token").value,
 
           tipoActivo,
+
+          correoValidador: document.getElementById("correoValidador").value.trim(),
 
           latitud:
   usaUbicacionGPS
